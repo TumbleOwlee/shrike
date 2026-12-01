@@ -103,6 +103,19 @@ fn main() {
         return;
     }
 
+    // ── --rm: throwaway container ────────────────────────────────────────────
+    // Gets its own PID-suffixed name, so the persistent container is never
+    // touched, and publishes no ports (those belong to the persistent one).
+    let container_name = if args.rm {
+        if args.command.is_empty() {
+            output::die("--rm requires a command to run");
+        }
+        state.ports.clear();
+        slug::ephemeral_name(&container_name, std::process::id())
+    } else {
+        container_name
+    };
+
     // ── trust gate for host-evaluated repo/project values ────────────────────
     trust::ensure_repo_trusted(&git_root, &loaded.repo, loaded.project.as_ref())
         .unwrap_or_else(|e| output::die(&e));
@@ -135,6 +148,13 @@ fn main() {
     .unwrap_or_else(|e| output::die(&format!("ensure image: {e}")));
 
     // ── ensure container ─────────────────────────────────────────────────────
+    if args.rm {
+        // From here on every exit path (die, signal, normal end) removes the
+        // container. Handlers go in first so Ctrl-C during create/setup only
+        // sets a flag instead of killing us before cleanup.
+        signal::install();
+        container::register_ephemeral(&container_name);
+    }
     let is_new = {
         let profile_env_map =
             env_spec::env_map_from_flags(&env_spec::build_config_env_flags(&state.env));
@@ -149,10 +169,14 @@ fn main() {
             git_root: &git_root,
             global_file: state.global_file.as_deref(),
             project_file: state.project_file.as_deref(),
+            ephemeral: args.rm,
         };
-        container::ensure(&spec, args.restart)
+        // A leftover container under our PID-based name is stale by
+        // definition (PID reuse after a hard kill), so --rm replaces it.
+        container::ensure(&spec, args.restart || args.rm)
             .unwrap_or_else(|e| output::die(&format!("ensure container: {e}")))
     };
+    reraise_if_killed();
 
     // ── run setup on new container ───────────────────────────────────────────
     if is_new {
@@ -161,6 +185,7 @@ fn main() {
                 .unwrap_or_else(|e| output::die(&format!("run setup: {e}")));
         }
     }
+    reraise_if_killed();
 
     // ── no command ───────────────────────────────────────────────────────────
     if args.command.is_empty() {
@@ -176,7 +201,21 @@ fn main() {
         &git_root,
         &cwd,
     );
+    // A leaked --rm container is a failure even if the command succeeded.
+    let exit_code = if !container::cleanup_ephemeral() && exit_code == 0 {
+        1
+    } else {
+        exit_code
+    };
     std::process::exit(exit_code);
+}
+
+/// Honour a SIGINT/SIGTERM caught while no command was running (only `--rm`
+/// installs handlers that early). Re-raising also removes the container.
+fn reraise_if_killed() {
+    if signal::KILLED.load(Ordering::SeqCst) {
+        signal::reraise();
+    }
 }
 
 fn dispatch(
@@ -365,6 +404,9 @@ fn build_literal_step(
 fn run_direct(args: Args) {
     if args.rebuild || args.restart {
         output::warn("--rebuild/--restart have no effect inside a container");
+    }
+    if args.rm {
+        output::warn("--rm has no effect inside a container");
     }
     if args.stop || args.stop_all {
         output::warn("container management flags have no effect in direct mode");

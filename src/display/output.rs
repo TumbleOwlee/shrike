@@ -101,6 +101,7 @@ pub fn die(msg: &str) -> ! {
         b = c.b,
         r = c.r
     );
+    crate::docker::container::cleanup_ephemeral();
     std::process::exit(1);
 }
 

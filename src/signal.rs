@@ -33,6 +33,20 @@ pub fn install() {
     }
 }
 
+/// Ignore SIGINT/SIGTERM so cleanup cannot be interrupted. Child processes
+/// spawned afterwards inherit the ignored disposition.
+pub fn ignore() {
+    let ignore = SigAction::new(
+        SigHandler::SigIgn,
+        signal::SaFlags::empty(),
+        signal::SigSet::empty(),
+    );
+    unsafe {
+        signal::sigaction(Signal::SIGINT, &ignore).unwrap();
+        signal::sigaction(Signal::SIGTERM, &ignore).unwrap();
+    }
+}
+
 pub fn reset() {
     let default = SigAction::new(
         SigHandler::SigDfl,
@@ -55,6 +69,8 @@ fn caught_signal() -> Signal {
 
 pub fn reraise() {
     let sig = caught_signal();
+    // A throwaway (`--rm`) container must not outlive the interrupted run.
+    crate::docker::container::cleanup_ephemeral();
     reset();
     let _ = signal::raise(sig);
 }

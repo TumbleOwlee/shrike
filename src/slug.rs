@@ -31,6 +31,12 @@ pub fn container_name(git_root: &Path, profile: &str, platform: Option<&str>) ->
     }
 }
 
+/// Name of a throwaway (`--rm`) container. The PID keeps it apart from the
+/// persistent container and from other concurrent `--rm` runs.
+pub fn ephemeral_name(base: &str, pid: u32) -> String {
+    format!("{base}--rm-{pid}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -68,6 +74,14 @@ mod tests {
         assert_eq!(
             container_name(root, "team/dev", None),
             "shrike--repo--team-dev"
+        );
+    }
+
+    #[test]
+    fn ephemeral_name_appends_pid() {
+        assert_eq!(
+            ephemeral_name("shrike--repo--dev", 4242),
+            "shrike--repo--dev--rm-4242"
         );
     }
 

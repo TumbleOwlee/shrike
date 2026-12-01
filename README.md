@@ -84,6 +84,9 @@ Each `(git-root, profile)` pair gets one container, named `shrike-<slug>-<profil
 ```
 shrike --restart build    # tear down and recreate container, then run
 shrike --rebuild build    # force docker build/pull before running
+shrike --rm test          # run in a throwaway container, removed afterwards
 shrike --stop             # remove this project's container
 shrike -S                 # remove all shrike-managed containers
 ```
+
+`--rm` runs the command in a throwaway container instead, like `docker run --rm`. The container is named `<container>--rm-<pid>`, is created fresh (including `setup`), and is removed when the command ends, fails, or is interrupted; a pipeline shares one such container across its steps. The persistent container is never touched, so both can be used side by side. Everything behaves as usual except that `ports` are not published — they stay reserved for the persistent container. Files written to the workspace or other volumes survive; the rest of the container filesystem is discarded. Shrike exits with the command's exit code, or non-zero if the container could not be removed. A container leaked by a hard kill (`kill -9`) is swept by `shrike -S`.

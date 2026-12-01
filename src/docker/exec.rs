@@ -94,7 +94,9 @@ fn run_interactive(container: &str, step: &ExecStep) -> ExecResult {
     };
 
     signal::install();
-    let status = child.wait().unwrap_or_else(|_| std::process::exit(1));
+    let status = child
+        .wait()
+        .unwrap_or_else(|e| output::die(&format!("wait: {e}")));
     let elapsed = start.elapsed().as_millis();
     let code = status.code().unwrap_or(1);
 
@@ -175,7 +177,9 @@ fn run_background(container: &str, step: &ExecStep) -> ExecResult {
     // Keep _master alive through wait() so closing it doesn't race with the child.
     let _master = pair.master;
     signal::PTY_MASTER_FD.store(-1, Ordering::SeqCst);
-    let status = child.wait().unwrap_or_else(|_| std::process::exit(1));
+    let status = child
+        .wait()
+        .unwrap_or_else(|e| output::die(&format!("wait: {e}")));
     let elapsed = start.elapsed().as_millis();
     let code = status.exit_code() as i32;
 
@@ -268,7 +272,9 @@ pub fn run_native(
             Err(e) => output::die(&format!("exec: {e}")),
         };
         signal::install();
-        let status = child.wait().unwrap_or_else(|_| std::process::exit(1));
+        let status = child
+            .wait()
+            .unwrap_or_else(|e| output::die(&format!("wait: {e}")));
         let elapsed = start.elapsed().as_millis();
         let code = status.code().unwrap_or(1);
         if signal::KILLED.load(Ordering::SeqCst) {
@@ -328,7 +334,9 @@ pub fn run_native(
         display.feed(&line, &mut logfile);
     }
 
-    let status = child.wait().unwrap_or_else(|_| std::process::exit(1));
+    let status = child
+        .wait()
+        .unwrap_or_else(|e| output::die(&format!("wait: {e}")));
     let elapsed = start.elapsed().as_millis();
     let code = status.code().unwrap_or(1);
 

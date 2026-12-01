@@ -55,6 +55,13 @@ pub struct Args {
     )]
     pub restart: bool,
 
+    #[arg(
+        long = "rm",
+        conflicts_with_all = ["restart", "stop", "stop_all"],
+        help = "Run in a throwaway container (no ports) and remove it afterwards"
+    )]
+    pub rm: bool,
+
     #[arg(short = 'b', long = "rebuild", help = "Force rebuild of Docker image")]
     pub rebuild: bool,
 
