@@ -16,5 +16,6 @@ nix = { version = "0.32", features = ["signal", "process", "fs"] }
 libc = "0.2"
 tempfile = "3"
 terminal_size = "0.4"
-indexmap = "2"
+indexmap = { version = "2", features = ["serde"] }
 portable-pty = "0.9.0"
+serde = { version = "1.0.230", features = ["derive"] }

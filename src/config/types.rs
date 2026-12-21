@@ -1,18 +1,20 @@
 use indexmap::IndexMap;
+use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ConfigFile {
     pub project: Option<ProjectSection>,
+    #[serde(default, flatten)]
     pub profiles: IndexMap<String, ProfileSection>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ProjectSection {
     pub pattern: Option<String>,
     pub profile: Option<String>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Serialize, Deserialize, Debug, Default)]
 pub struct ProfileSection {
     pub image: Option<String>,
     pub dockerfile: Option<String>,
@@ -22,10 +24,11 @@ pub struct ProfileSection {
     pub volumes: Option<Vec<String>>,
     pub user: Option<String>,
     pub setup: Option<String>,
+    #[serde(default, flatten)]
     pub aliases: IndexMap<String, AliasConfig>,
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Serialize, Deserialize, Debug, Default, Clone)]
 pub struct AliasConfig {
     pub cmd: Option<String>,
     pub desc: Option<String>,
